@@ -54,7 +54,7 @@ Use `docker stop ravendb` and `docker start ravendb` to stop and start the serve
 > The default, `127.0.0.1`, only listens inside the container, so after the wizard
 > restarts the server, the Studio is no longer reachable from your browser.
 
-You can learn a lot about how RavenDB works on Docker following the [official documentation](https://docs.ravendb.net/7.2/start/containers/general-guide).
+You can learn a lot about how RavenDB works on Docker following the [official documentation](https://docs.ravendb.net/start/containers/general-guide).
 
 ### Exercise: Running on Windows, Linux or MacOS
 
@@ -77,7 +77,7 @@ Set-ExecutionPolicy -ExecutionPolicy Unrestricted
 The RavenDB wizard will determine the right address for you. Let's assume in this tutorial it is `http://localhost:8080`.
 
 Running RavenDB for the first time, you will need to do a little setup. Just
-need to answer the questions. More information is available in the [official documentation](https://docs.ravendb.net/7.2/start/getting-started)
+need to answer the questions. More information is available in the [official documentation](https://docs.ravendb.net/start/getting-started)
 
 ## Getting a Free Developer License
 
@@ -90,7 +90,7 @@ The free Developer license removes these restrictions on your development machin
 production use). You will need it for Unit 3, Lesson 6 (data subscriptions) and for Unit 4
 (clusters), so it's a good idea to get it now:
 
-1.  Request a license at <https://ravendb.net/license/request/dev>. You will receive a license key.
+1.  Request a license at <https://ravendb.net/download> (select the free `Developer` license). You will receive a license key.
 2.  In the Studio, click the notifications (bell) icon in the top right and find the
     `Your server is running without a license` notification. Click `Register`.
 3.  Paste your license key and click `Submit`.
@@ -149,7 +149,7 @@ We just launched RavenDB in interactive mode, created our first
 database, and loaded some sample data. But it looks remarkably similar to
 what you see in a relational database. 
 
-The data is shown in a grid, with the collections (think tables) on the left.
+The data is shown in a grid, with the collections on the left. Collections group similar documents together.
 
 If you click on any *record*, you will begin to see the NoSQL magic!
 

@@ -83,7 +83,7 @@ var orders = (
 Here RavenDB is instructed to use a 5 second time-out.
 
 There are different strategies you could use. To learn more about how to deal with stale indexes,
-I strongly recommend you to read the [official documentation](https://docs.ravendb.net/5.4/indexes/stale-indexes).
+I strongly recommend you to read the [official documentation](https://docs.ravendb.net/indexes/stale-indexes).
 
 ### Is Staleness a Real Problem?
 At first sight, the idea of a query that may not be fully up to date sounds scary.

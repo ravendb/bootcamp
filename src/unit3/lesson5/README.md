@@ -2,7 +2,7 @@
 
 At this point you already know how to perform low-level operations with RavenDB. 
 
-In this lesson you will learn how to use the [Changes API](https://docs.ravendb.net/5.4/client-api/changes/what-is-changes-api)
+In this lesson you will learn how to use the [Changes API](https://docs.ravendb.net/client-api/changes/what-is-changes-api)
 
 ## What is the `Changes API`
 

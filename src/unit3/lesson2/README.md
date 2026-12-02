@@ -137,7 +137,7 @@ you can change the value of a metadata property. But you should not try to do th
 RavenDB engine does a lot of optimizations based on the collection name, and no support
 whatsoever for changing it.
 
-You can read more about collection concept [here](https://docs.ravendb.net/5.4/client-api/faq/what-is-a-collection)
+You can read more about collection concept [here](https://docs.ravendb.net/client-api/faq/what-is-a-collection)
 
 ## Exercise: Loading only document metadata
 

@@ -1,8 +1,8 @@
 # Unit 2, Lesson 1 - Getting started with indexes
 
-## Every Query Uses an Index
+## What Is a Full Scan?
 
-What does it mean? In Unit-1 you wrote a query similar to the following:
+In Unit-1 you wrote a query similar to the following:
 
 ````csharp
 var orders = (
@@ -43,7 +43,7 @@ but it gets slower and slower as your data grows.
 
 ## RavenDB Uses Indexes to Speed Up the Queries
 
-RavenDB doesn't do this. Even when you don't create an index, RavenDB uses one to run the query.
+Instead of scanning, RavenDB answers every query from an index, even when you didn't create one.
 Looking up a value in an index takes roughly *O(log N)* time, instead of the *O(N)* time
 needed to check every document, so queries stay fast as the collection grows.
 

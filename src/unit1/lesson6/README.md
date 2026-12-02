@@ -17,10 +17,9 @@ You get access to LINQ support via the `Query` method from the session object.
 Like documents loaded via the `Load` call, documents that were loaded via
 `Query` are managed by the session (unless you are doing a projection).
 
-Queries in RavenDB don't behave like queries in relational databases. Every
-query is answered from an index, so RavenDB never has to scan all the documents
-in a collection. If you didn't create a suitable index, RavenDB creates one for
-you. You will learn more about this in Unit 2.
+Unlike in relational databases, queries in RavenDB are fast by default and never scan your
+documents. Every query is answered from an index. If you didn't create a suitable index,
+RavenDB creates one for you. You will learn more about this in Unit 2.
 
 ## Exercise: Querying Orders of a Company
 

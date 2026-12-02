@@ -32,7 +32,7 @@ Each configuration has these options:
 *   **Set the number of revisions to keep by age**: keep revisions for a minimum time before they can be removed.
 *   **Set the number of revisions to delete upon document update**: limit how many old revisions are removed at once when a document is updated.
 
-You can also configure revisions programmatically, following the [online documentation](https://docs.ravendb.net/7.2/document-extensions/revisions/overview).
+You can also configure revisions programmatically, following the [online documentation](https://docs.ravendb.net/document-extensions/revisions/overview).
 
 ## Exercise: Enable revisions for the `Employees` collection
 

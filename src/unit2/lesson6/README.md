@@ -1,20 +1,14 @@
-# Unit 2, Lesson 6 - Goodbye Transformers, Welcome Server-Side Projections
+# Unit 2, Lesson 6 - Server-Side Projections
 
 In the previous lesson, you learned how to use `LoadDocument` to bring data from related
 documents into an index.
 
 In this lesson, I will show you how to shape query results on the server using projections.
 
-## What Happened with Transformers?
-
-If you used RavenDB 3.5, you may be looking for Transformers. They were removed
-in RavenDB 4.0 and replaced by much better server-side projections. Methods like `TransformWith`
-are no longer available. Use a plain `Select` instead.
-
 ## Easy Start with Server-Side Projections
 
 Instead of returning full documents, a query can return only the pieces of data
-you need. You can also compute new values from them.
+you need. You can also compute new values from those pieces of data.
 
 A projection is applied to the results after the query has filtered, sorted and paged
 them. This means you can't filter or sort on a projected field. `where` and `order by`
@@ -93,6 +87,6 @@ functions are pure JavaScript.
 
 ## Great job! 
 
-To learn more, read the [projections article](https://docs.ravendb.net/5.4/indexes/querying/projections).
+To learn more, read the [projections article](https://docs.ravendb.net/indexes/querying/projections).
 
 **Let's move onto [Lesson 7](../lesson7/README.md).**

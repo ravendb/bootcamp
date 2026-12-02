@@ -93,7 +93,7 @@ static void Main()
 }
 ```
 
-There is a very good list of examples available on the [RavenDB documentation](https://docs.ravendb.net/5.4/client-api/operations/patching/set-based). 
+There is a very good list of examples available on the [RavenDB documentation](https://docs.ravendb.net/documents/patching-documents/patch-multiple-documents/client-api). 
 
 
 Run it and check the results!

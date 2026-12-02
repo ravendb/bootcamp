@@ -61,7 +61,7 @@ entity instance.
 
 **All the changes are applied on the server side only after you call the `SaveChanges` method.**
 
-> The session implements the Unit of Work pattern. Learn more reading the [official documentation](https://docs.ravendb.net/5.4/client-api/session/what-is-a-session-and-how-does-it-work).
+> The session implements the Unit of Work pattern. Learn more reading the [official documentation](https://docs.ravendb.net/client-api/session/what-is-a-session-and-how-does-it-work).
 
 ## Modifying Documents with the `Store` Method
 
@@ -395,7 +395,7 @@ This is a great thing!
 Unlike many other NoSQL databases, RavenDB is an ACID
 database. We were the first to become ACID over 10 years ago. 
 
-More information is available on the [official documentation](https://docs.ravendb.net/5.4/client-api/faq/transaction-support)
+More information is available on the [official documentation](https://docs.ravendb.net/client-api/faq/transaction-support)
 
 ## Great Job!
 

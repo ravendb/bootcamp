@@ -20,8 +20,8 @@ occurs?
 
 ## Exercise: Creating a Data Subscription
 
-> Data subscriptions are not available without a license (AGPL). To follow this lesson, you need
-> the free Developer license. See [Unit 1, Lesson 1](../../unit1/lesson1/README.md#getting-a-free-developer-license) for how to get and register it.
+> Data subscriptions require a license. The free Developer license is enough to follow this
+> lesson. See [Unit 1, Lesson 1](../../unit1/lesson1/README.md#getting-a-free-developer-license) for how to get and register it.
 
 Open the Studio and the Northwind database.
 
@@ -98,12 +98,12 @@ namespace BatchOperationsWithRavenDB
 Subscriptions are consumed by processing batches of documents received from the server. 
 We need to get an instance of `SubscriptionWorker`.
 
-Add `using System.Threading.Tasks;` and `using static System.Console;` at the top of `Program.cs`, then write the `Main` method:
+Add `using System.Threading.Tasks;` and `using static System.Console;` at the top of `Program.cs`, then write an `async Main` method:
 
 ```csharp
-static void Main(string[] args)
+static async Task Main(string[] args)
 {
-    var subscriptionWorker = DocumentStoreHolder.Store
+    await using var subscriptionWorker = DocumentStoreHolder.Store
         .Subscriptions
         .GetSubscriptionWorker<Order>("Big Orders");
 
@@ -111,26 +111,25 @@ static void Main(string[] args)
     subscriptionWorker.OnSubscriptionConnectionRetry += exception =>
         WriteLine($"Connection lost, retrying: {exception.Message}");
 
-    var subscriptionRuntimeTask = subscriptionWorker.Run(batch =>
+    WriteLine("Waiting for big orders... Press Ctrl+C to exit.");
+
+    try
     {
-        foreach (var order in batch.Items)
+        // Run() keeps processing batches until the subscription stops.
+        await subscriptionWorker.Run(batch =>
         {
-            // business logic here.
-            WriteLine(order.Id);
-        }
-    });
-
-    // Run() returns a Task. If the subscription stops with an error
-    // (e.g. it was deleted, or the server can't be reached), the error is
-    // stored in that Task, so report it instead of losing it silently.
-    subscriptionRuntimeTask.ContinueWith(
-        task => WriteLine($"Subscription stopped: {task.Exception.GetBaseException().Message}"),
-        TaskContinuationOptions.OnlyOnFaulted);
-
-    WriteLine("Press any key to exit...");
-    ReadKey();
-
-    subscriptionWorker.Dispose();
+            foreach (var order in batch.Items)
+            {
+                // business logic here.
+                WriteLine(order.Id);
+            }
+        });
+    }
+    catch (Exception e)
+    {
+        // For example, the subscription was deleted or the server can't be reached.
+        WriteLine($"Subscription stopped: {e.Message}");
+    }
 }
 ```
 

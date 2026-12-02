@@ -255,7 +255,7 @@ search results.
 
 Note that the index did its work in advance, at indexing time. The query doesn't
 scan the documents in the three collections. It only looks up the search terms
-in the index -*O(logN)* operation.
+in the index.
 
 ![creating new index](media/unit2-multi-map-output.png)
 
