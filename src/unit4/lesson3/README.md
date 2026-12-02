@@ -61,18 +61,18 @@ Whenever a write is made to any of the database instances, it will disseminate t
 Sometimes, it is not enough to ensure that you wrote that value to a single node (and made sure it hit the disk). You need to be sure that this value resides in more than one machine. You can do that using write assurance, which is available using the `WaitForReplicationAfterSaveChanges` method. 
 
 ```csharp
-using (var session = store.OpenSession())
+using var session = store.OpenAsyncSession();
+
+var newProspect = new Prospect
 {
-    var newprospect = new Prospect
-    {
-        Name = "John Doe",
-        Company = "ABC Tech",
-        Email = "johndoe@abctech.com"
-    };
-    session.Store(newprospect);
-    session.Advanced.WaitForReplicationAfterSaveChanges(replicas: 1);
-    session.SaveChanges();
-}
+    Name = "John Doe",
+    Company = "ABC Tech",
+    Email = "johndoe@abctech.com"
+};
+
+await session.StoreAsync(newProspect);
+session.Advanced.WaitForReplicationAfterSaveChanges(replicas: 1);
+await session.SaveChangesAsync();
 ```
 
 There isn’t much to change when you move from a single node to a cluster. But here we are asking the database instance we wrote to not to confirm that write until it has been replicated at least once.
