@@ -80,62 +80,53 @@ order by OrderedAt
 
 Let's make it more interesting.
 
-Create a new Console Application, add the proper NuGet RavenDB reference (`RavenDB.Client`), then change the `Program.cs` content to the following:
+> **From now on, we use the async API.** In Unit 1 you used `OpenSession()`, which blocks
+> while it waits for the server. Real applications (web apps, services) usually use the async
+> version instead, so the thread can do other work while it waits. The API is the same, with
+> `Async` added to the names:
+>
+> | Sync (Unit 1) | Async (from now on) |
+> |---|---|
+> | `store.OpenSession()` | `store.OpenAsyncSession()` |
+> | `session.Load<T>(id)` | `await session.LoadAsync<T>(id)` |
+> | `query.ToList()` | `await query.ToListAsync()` |
+> | `session.SaveChanges()` | `await session.SaveChangesAsync()` |
+>
+> You can use `await` directly in a `Program.cs` with top-level statements.
+
+Create a new console application named `IndexingSample` and add the `RavenDB.Client` package
+(`dotnet add package RavenDB.Client --version 7.2.10`). Add the `DocumentStoreHolder.cs` file
+from [Unit 1, Lesson 4](../../unit1/lesson4/README.md). Then replace the content of `Program.cs`
+with the following:
 
 ````csharp
-using System;
-using System.Linq;
 using Raven.Client.Documents;
 
-namespace IndexingSample
+using var session = DocumentStoreHolder.Store.OpenAsyncSession();
+
+var orderIds = await (
+    from order in session.Query<Order>()
+    where order.Company == "companies/1-A"
+    orderby order.OrderedAt
+    select order.Id
+).ToListAsync();
+
+foreach (var id in orderIds)
 {
-    class Program
-    {
-        static void Main()
-        {
-            using (var session = DocumentStoreHolder.Store.OpenSession())
-            {
-                var ordersIds = (
-                    from order in session.Query<Order>()
-                    where order.Company == "companies/1-A"
-                    orderby order.OrderedAt
-                    select order.Id
-                    ).ToList();
+    Console.WriteLine(id);
+}
 
-                foreach (var id in ordersIds)
-                {
-                    Console.WriteLine(id);
-                }
-            }
-        }
-    }
-
-    public static class DocumentStoreHolder
-    {
-        private static readonly Lazy<IDocumentStore> LazyStore =
-            new Lazy<IDocumentStore>(() =>
-            {
-                var store = new DocumentStore
-                {
-                    Urls = new[] { "http://localhost:8080" },
-                    Database = "Northwind"
-                };
-
-                return store.Initialize();
-            });
-
-        public static IDocumentStore Store =>
-            LazyStore.Value;
-    }
-
-    public class Order
-    {
-        public string Id { get; set; }
-        public string Company { get; set; }
-        public DateTimeOffset OrderedAt { get; set; }
-    }
+public class Order
+{
+    public string? Id { get; set; }
+    public string? Company { get; set; }
+    public DateTimeOffset OrderedAt { get; set; }
 }
 ````
+
+`ToListAsync` is an extension method, which is why `Program.cs` still needs
+`using Raven.Client.Documents;`.
+
 Note that the `Order` class only has the properties this example needs. That's safe: when you
 load a document, change it and call `SaveChanges`, `Raven.Client` keeps the properties that are
 not in your class instead of removing them from the stored document. You can change this

@@ -24,119 +24,109 @@ search people from multiple collections (employees, companies and suppliers).
 
 ### Step 1: Create a new project and install the `RavenDB.Client` package
 
-Start Visual Studio and create a new `Console Application Project` named
-`MultimapIndexes`. Then, in the `Package Manager Console`, issue the following
-command:
+Create a new console application named `MultimapIndexes` and add the `RavenDB.Client` package:
 
-```powershell
-Install-Package RavenDB.Client -Version 5.4.5
 ```
-
-This will install RavenDB.Client binaries which you will need in order
-to compile your code.
-
-Then you will need to add the `using` name space at the top of the `Program.cs`:
-
-````csharp
-using Raven.Client.Documents;
-````
+dotnet new console -n MultimapIndexes
+cd MultimapIndexes
+dotnet add package RavenDB.Client --version 7.2.10
+```
 
 ### Step 2: Write the model classes
 
 As you learned, you don't need to write "complete" model classes when you are only reading
-from the database. For this lesson, you will just need the names and IDs.
+from the database. For this lesson, you will just need the names and IDs. Add a new file
+named `Models.cs`:
 
 ````csharp
 public class Employee
 {
-    public string Id { get; set; }
-    public string FirstName { get; set; }
-    public string LastName { get; set; }
+    public string? Id { get; set; }
+    public string? FirstName { get; set; }
+    public string? LastName { get; set; }
 }
 
 public class Contact
 {
-    public string Name { get; set; }
+    public string? Name { get; set; }
 }
 
 public class Company
 {
-    public string Id { get; set; }
-    public Contact Contact { get; set; }
+    public string? Id { get; set; }
+    public Contact? Contact { get; set; }
 }
 
 public class Supplier
 {
-    public string Id { get; set; }
-    public Contact Contact { get; set; }
+    public string? Id { get; set; }
+    public Contact? Contact { get; set; }
 }
 ````
 
 ### Step 3: Write the `Multi-map index definition`
 
 Every time you create a multi-map index, the index definition class inherits from `AbstractMultiMapIndexCreationTask`.
+Add a new file named `People_Search.cs`:
 
 ````csharp
-using System.Linq;
 using Raven.Client.Documents.Indexes;
 
-namespace MultimapIndexes
+public class People_Search : AbstractMultiMapIndexCreationTask<People_Search.Result>
 {
-    public class People_Search :
-        AbstractMultiMapIndexCreationTask<People_Search.Result>
+    public class Result
     {
-        public class Result
-        {
-            public string SourceId { get; set; }
-            public string Name { get; set; }
-            public string Type { get; set; }
-        }
+        public string? SourceId { get; set; }
+        public string? Name { get; set; }
+        public string? Type { get; set; }
+    }
 
-        public People_Search()
-        {
-            AddMap<Company>(companies =>
-                from company in companies
-                select new Result
-                {
-                    SourceId = company.Id,
-                    Name = company.Contact.Name,
-                    Type = "Company's contact"
-                }
-                );
+    public People_Search()
+    {
+        AddMap<Company>(companies =>
+            from company in companies
+            select new Result
+            {
+                SourceId = company.Id,
+                Name = company.Contact!.Name,
+                Type = "Company's contact"
+            });
 
-            AddMap<Supplier>(suppliers =>
-                from supplier in suppliers
-                select new Result
-                {
-                    SourceId = supplier.Id,
-                    Name = supplier.Contact.Name,
-                    Type = "Supplier's contact"
-                }
-                );
+        AddMap<Supplier>(suppliers =>
+            from supplier in suppliers
+            select new Result
+            {
+                SourceId = supplier.Id,
+                Name = supplier.Contact!.Name,
+                Type = "Supplier's contact"
+            });
 
-            AddMap<Employee>(employees =>
-                from employee in employees
-                select new Result
-                {
-                    SourceId = employee.Id,
-                    Name = $"{employee.FirstName} {employee.LastName}",
-                    Type = "Employee"
-                }
-                );
+        AddMap<Employee>(employees =>
+            from employee in employees
+            select new Result
+            {
+                SourceId = employee.Id,
+                Name = $"{employee.FirstName} {employee.LastName}",
+                Type = "Employee"
+            });
 
-            Index(entry => entry.Name, FieldIndexing.Search);
+        Index(entry => entry.Name, FieldIndexing.Search);
 
-            Store(entry => entry.SourceId, FieldStorage.Yes);
-            Store(entry => entry.Name, FieldStorage.Yes);
-            Store(entry => entry.Type, FieldStorage.Yes);
-        }
+        Store(entry => entry.SourceId, FieldStorage.Yes);
+        Store(entry => entry.Name, FieldStorage.Yes);
+        Store(entry => entry.Type, FieldStorage.Yes);
     }
 }
 ````
 
 You can define as many `map functions` as you need. Each map function is defined using
 the `AddMap` method and has to produce the same output type. The "source" collection is specified
-by the generic parameter type you specify in the `AddMap` function.   
+by the generic parameter type you specify in the `AddMap` function.
+
+> The map functions never run as C# on your machine. RavenDB translates them and runs them on
+> the server, where a missing `Contact` doesn't cause an error. The `!` in `Contact!.Name` only
+> tells the compiler not to warn you that `Contact` could be `null` (you can't use `?.` in an
+> index definition).
 
 The `Index` method here was used to mark the `Name` property as `Search`
 which enables full text search with this field.
@@ -145,48 +135,32 @@ The `Store` method was used to enable projections and to store that defined prop
 
 ### Step 4: Initialize the `DocumentStore` and register the index on the server
 
-Again, let's do it using our good friend pattern `DocumentStoreHolder`.
+Again, let's do it using our good friend pattern `DocumentStoreHolder`. Add a new file named
+`DocumentStoreHolder.cs`:
 
 ````csharp
-using System;
-using Raven.Client;
 using Raven.Client.Documents;
+using Raven.Client.Documents.Indexes;
 
-namespace MultimapIndexes
+public static class DocumentStoreHolder
 {
-    public static class DocumentStoreHolder
+    private static readonly Lazy<IDocumentStore> LazyStore = new(() =>
     {
-        private static readonly Lazy<IDocumentStore> LazyStore =
-            new Lazy<IDocumentStore>(() =>
-            {
-               var store = new DocumentStore
-                {
-                    Urls = new[] { "http://localhost:8080" },
-                    Database = "Northwind"
-                };
+        var store = new DocumentStore
+        {
+            Urls = ["http://localhost:8080"],
+            Database = "Northwind"
+        };
 
-                store.Initialize();
+        store.Initialize();
 
-                var asm = Assembly.GetExecutingAssembly();
-                IndexCreation.CreateIndexes(asm, store);
+        // Send all index definitions in this project to the server
+        IndexCreation.CreateIndexes(typeof(DocumentStoreHolder).Assembly, store);
 
-                // Try to retrieve a record of this database
-                var databaseRecord = store.Maintenance.Server.Send(new GetDatabaseRecordOperation(store.Database));
+        return store;
+    });
 
-                if (databaseRecord != null)
-                    return store;
-
-                var createDatabaseOperation =
-                    new CreateDatabaseOperation(new DatabaseRecord(store.Database));
-
-                store.Maintenance.Server.Send(createDatabaseOperation);
-
-                return store;
-            });
-
-        public static IDocumentStore Store =>
-            LazyStore.Value;
-    }
+    public static IDocumentStore Store => LazyStore.Value;
 }
 ````
 
@@ -196,32 +170,30 @@ client API to find all indexes classes automatically and send them all together 
 You can do that using the `IndexCreation.CreateIndexes` method.
 
 The `DocumentStoreHolder` is the perfect place for registering indexes on the
-server.
+server. It runs once, when the application starts.
 
 ### Step 5: Write the search utility function
 
-Here we have a very special piece of code:
+Here we have a very special piece of code. Replace the content of `Program.cs` with the
+following. You will add the code that calls it in the next step.
 
 ````csharp
-public static IEnumerable<People_Search.Result> Search(
-    IDocumentSession session,
-    string searchTerms
-)
-{
-    var results = session.Query<People_Search.Result, People_Search>()
-        .Search(
-            r => r.Name,
-            searchTerms
-        )
-        .ProjectInto<People_Search.Result>()
-        .ToList();
+using Raven.Client.Documents;
+using Raven.Client.Documents.Session;
 
-    return results;
+static async Task<List<People_Search.Result>> SearchAsync(
+    IAsyncDocumentSession session,
+    string searchTerms)
+{
+    return await session.Query<People_Search.Result, People_Search>()
+        .Search(r => r.Name, searchTerms)
+        .ProjectInto<People_Search.Result>()
+        .ToListAsync();
 }
 ````
 
 The `Search` method allows us to perform advanced querying using all the power
-of the Lucene engine including wildcards.
+of the search engine, including wildcards.
 
 > RavenDB allows you to search by using such queries, but you have to be aware that leading wildcards drastically slow down searches. Consider if you really need to find substrings. In most cases, looking for whole words is enough. There are also other alternatives for searching without expensive wildcard matches, like indexing a reversed version of the text field or creating a custom analyzer.
 
@@ -230,25 +202,28 @@ the results directly from index stored values into a common result format.
 
 ### Step 6: Use the `Search` utility function
 
-````csharp
-static void Main(string[] args)
-{
-    Console.Title = "Multi-map sample";
-    using (var session = DocumentStoreHolder.Store.OpenSession())
-    {
-        while (true)
-        {
-            Console.Write("\nSearch terms: ");
-            var searchTerms = Console.ReadLine();
+Add the following at the top of `Program.cs`, below the `using` lines and above the
+`SearchAsync` function:
 
-            foreach (var result in Search(session, searchTerms))
-            {
-                Console.WriteLine($"{result.SourceId}\t{result.Type}\t{result.Name}");
-            }
-        }
+````csharp
+while (true)
+{
+    Console.Write("\nSearch terms (empty to exit): ");
+    var searchTerms = Console.ReadLine();
+
+    if (string.IsNullOrWhiteSpace(searchTerms)) break;
+
+    using var session = DocumentStoreHolder.Store.OpenAsyncSession();
+
+    foreach (var result in await SearchAsync(session, searchTerms))
+    {
+        Console.WriteLine($"{result.SourceId}\t{result.Type}\t{result.Name}");
     }
 }
 ````
+
+We open a new session for each search. A session is meant to be short-lived: by default it
+allows 30 requests, so a single session for the whole program would fail after 30 searches.
 
 This code asks the user to provide some search terms. Then it displays the
 search results.

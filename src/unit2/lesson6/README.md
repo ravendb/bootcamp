@@ -17,18 +17,22 @@ must use fields of the document (or of the index).
 Let me share a short example:
 
 ```csharp
-// request Name, City and Country 
+// request Name, City and Country
 // for all entities from 'Companies' collection
-var results = session
+var results = await session
     .Query<Company>()
     .Select(x => new
     {
-        Name = x.Name,
-        City = x.Address.City,
-        Country = x.Address.Country
+        x.Name,
+        x.Address!.City,
+        x.Address!.Country
     })
-    .ToList();
+    .ToListAsync();
 ```
+
+As in index definitions ([Lesson 3](../lesson3/README.md)), the projection runs on the server,
+so the `!` in `x.Address!` is only there to keep the compiler from warning that `Address` could
+be `null`.
 
 The related RQL is pretty simple as well:
 
@@ -39,11 +43,13 @@ select Name, Address.City as City, Address.Country as Country
 Another example? Here we go:
 
 ```csharp
-var results = (from e in session.Query<Employee>()
-               select new
-               {
-                   FullName = e.FirstName + " " + e.LastName,
-               }).ToList();
+var results = await (
+    from e in session.Query<Employee>()
+    select new
+    {
+        FullName = e.FirstName + " " + e.LastName
+    }
+).ToListAsync();
 ```
 
 And here is the RQL:
@@ -60,14 +66,14 @@ select {
 Let's do something more complex.
 
 ```csharp
-var results = (from e in session.Query<Employee>()
-               let format = 
-                   (Func<Employee, string>)(p => 
-                        p.FirstName + " " + p.LastName)
-               select new
-               {
-                   FullName = format(e)
-               }).ToList();
+var results = await (
+    from e in session.Query<Employee>()
+    let format = (Func<Employee, string>)(p => p.FirstName + " " + p.LastName)
+    select new
+    {
+        FullName = format(e)
+    }
+).ToListAsync();
 ```
 
 We just created a function that will run on the server side.

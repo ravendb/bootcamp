@@ -8,25 +8,21 @@ server-side `LoadDocument` function.
 In the [previous lesson](../lesson4/README.md) you wrote this code:
 
 ````csharp
-static void Main(string[] args)
-{
-    using (var session = DocumentStoreHolder.Store.OpenSession())
-    {
-        var results = session
-            .Query<Products_ByCategory.Result, Products_ByCategory>()
-            .Include(x => x.Category)
-            .ToList();
+using var session = DocumentStoreHolder.Store.OpenAsyncSession();
 
-        foreach (var result in results)
-        {
-            var category = session.Load<Category>(result.Category);
-            Console.WriteLine($"{category.Name} has {result.Count} items.");
-        }
-    }
+var results = await session
+    .Query<Products_ByCategory.Result, Products_ByCategory>()
+    .Include(x => x.Category)
+    .ToListAsync();
+
+foreach (var result in results)
+{
+    var category = await session.LoadAsync<Category>(result.Category);
+    Console.WriteLine($"{category.Name} has {result.Count} items.");
 }
 ````
 
-As you learned in [unit 1, lesson 4](../../unit1/lesson4/README.md) the `Include` method
+As you learned in [unit 1, lesson 5](../../unit1/lesson5/README.md) the `Include` method
 ensures that all related documents will be returned in a single response from the server, and
 this is amazing.
 
@@ -51,12 +47,13 @@ When writing your index definitions, you can use the `LoadDocument` function to 
 Let's rewrite the `Products_ByCategory` index using the `LoadDocument` function:
 
 ````csharp
-public class Products_ByCategory :
-    AbstractIndexCreationTask<Product, Products_ByCategory.Result>
+using Raven.Client.Documents.Indexes;
+
+public class Products_ByCategory : AbstractIndexCreationTask<Product, Products_ByCategory.Result>
 {
     public class Result
     {
-        public string Category { get; set; }
+        public string? Category { get; set; }
         public int Count { get; set; }
     }
 
@@ -65,7 +62,7 @@ public class Products_ByCategory :
         Map = products =>
             from product in products
             let categoryName = LoadDocument<Category>(product.Category).Name
-            select new
+            select new Result
             {
                 Category = categoryName,
                 Count = 1
@@ -74,7 +71,7 @@ public class Products_ByCategory :
         Reduce = results =>
             from result in results
             group result by result.Category into g
-            select new
+            select new Result
             {
                 Category = g.Key,
                 Count = g.Sum(x => x.Count)
@@ -87,28 +84,21 @@ Now we are no longer storing the category `Id`, but the `Name`. Now we
 can rewrite our program with no includes.
 
 ````csharp
-static void Main(string[] args)
+using Raven.Client.Documents;
+
+using var session = DocumentStoreHolder.Store.OpenAsyncSession();
+
+var results = await session
+    .Query<Products_ByCategory.Result, Products_ByCategory>()
+    .ToListAsync();
+
+foreach (var result in results)
 {
-    using (var session = DocumentStoreHolder.Store.OpenSession())
-    {
-        var query = session
-            .Query<Products_ByCategory.Result, Products_ByCategory>();
-            //.Include(x => x.Category);
-
-        var results = (
-            from result in query
-            select result
-            ).ToList();
-
-        foreach (var result in results)
-        {
-            //var category = session.Load<Category>(result.Category);
-            //Console.WriteLine($"{category.Name} has {result.Count} items.");
-            Console.WriteLine($"{result.Category} has {result.Count} items.");
-        }
-    }
+    Console.WriteLine($"{result.Category} has {result.Count} items.");
 }
 ````
+
+There is no `Include` and no `LoadAsync` anymore: the category name is already in the index.
 
 We will still have only one request...
 
