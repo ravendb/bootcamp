@@ -1,6 +1,6 @@
 # RavenDB Bootcamp
 
-The [RavenDB](http://ravendb.net/ "RavenDB is the premier NoSQL database for .NET") Bootcamp is a free, self-directed learning course that is up-to-date for RavenDB 4.0.
+The [RavenDB](http://ravendb.net/ "RavenDB is the premier NoSQL database for .NET") Bootcamp is a free, self-directed learning course that is written for the RavenDB 5.4 client and works with the current RavenDB server.
 
 In just four units you will learn how to use RavenDB to create fully-functional, real-world programs with NoSQL Databases. If you are unfamiliar with NoSQL, don't worry, we will provide you with all the information you need.
 
@@ -39,7 +39,7 @@ You will easily perform very complex queries without using additional tools. You
 * [Lesson 3: Multi-map Indexes](src/unit2/lesson3)
 * [Lesson 4: Mapping, Filtering, and Reducing](src/unit2/lesson4)
 * [Lesson 5: The Powerful LoadDocument Server-Side Function](src/unit2/lesson5)
-* [Lesson 6: Goodbye Transformers, Welcome Server-Side Projections](src/unit2/lesson6)
+* [Lesson 6: Server-Side Projections](src/unit2/lesson6)
 * [Lesson 7: Statistics and Some Words About Stale Indexes!](src/unit2/lesson7)
 
 ### Unit 3 - Advanced Features
