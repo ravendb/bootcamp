@@ -11,21 +11,23 @@ This lesson picks up right where [Lesson 2](../lesson2/README.md) left off.
 
 ## Exercise 1: Your First RavenDB Client Application
 
-In this exercise we will write a very basic RavenDB client application. You 
-can use .NET core or .NET full.
+In this exercise we will write a very basic RavenDB client application. You
+need the [.NET SDK](https://dotnet.microsoft.com/download). This bootcamp uses .NET 10, but any
+supported version works.
 
 ### Step 1: Create a New Project and Install the `RavenDB.Client` Package
 
-Start Visual Studio and create a new `Console Application Project` named
-Northwind. Then, in the `Package Manager Console`, issue the following
-command:
+Create a new console application named `Northwind` and add the `RavenDB.Client` package:
 
-```powershell
-Install-Package RavenDB.Client -Version 5.4.5
+```
+dotnet new console -n Northwind
+cd Northwind
+dotnet add package RavenDB.Client --version 7.2.10
 ```
 
-This will install RavenDB.Client binaries which you will need in order
-to compile your code.
+You can do the same from your IDE (Visual Studio, Rider, VS Code) if you prefer. The new
+project's `Program.cs` uses top-level statements, so there is no `Main` method: the code
+in the file runs from top to bottom.
 
 You will need to add the `using` namespace at the top of `Program.cs`:
 
@@ -35,12 +37,12 @@ using Raven.Client.Documents;
 
 ### Step 2: Initialize the `DocumentStore`
 
-Start your `Main` method with the following code:
+Replace the rest of `Program.cs` with the following code:
 
 ````csharp
-var documentStore = new DocumentStore
-{ 
-    Urls = new [] {"http://localhost:8080"},
+using var documentStore = new DocumentStore
+{
+    Urls = ["http://localhost:8080"],
     Database = "Northwind"
 };
 
@@ -63,11 +65,9 @@ database.
 After creating a RavenDB document store, we are ready to use the database server instance it is pointing at. For any operation we want to perform on the DB, we start by obtaining a new Session object from the document store. The Session object will contain everything needed to perform any operation necessary.
 
 ````csharp
-using (var session = documentStore.OpenSession())
-{
-    var p = session.Load<dynamic>("products/1-A");
-    System.Console.WriteLine(p.Name);
-}
+using var session = documentStore.OpenSession();
+var product = session.Load<dynamic>("products/1-A");
+Console.WriteLine(product.Name);
 ````
 
 RavenDB is schemaless. You don't need to create any class to load documents from the server.
@@ -82,30 +82,20 @@ Here is the complete code of this exercise.
 ````csharp
 using Raven.Client.Documents;
 
-namespace Northwind
+using var documentStore = new DocumentStore
 {
-    class Program
-    {
-        static void Main()
-        {
-            var documentStore = new DocumentStore
-            {
-                Urls = new[] { "http://localhost:8080" },
-                Database = "Northwind"
-            };
+    Urls = ["http://localhost:8080"],
+    Database = "Northwind"
+};
 
-            documentStore.Initialize();
-            using (var session = documentStore.OpenSession())
-            {
-                var p = session.Load<dynamic>("products/1-A");
-                System.Console.WriteLine(p.Name);
-            }
-            System.Console.WriteLine("Press <ENTER> to continue...");
-            System.Console.ReadLine();
-        }
-    }
-}
+documentStore.Initialize();
+
+using var session = documentStore.OpenSession();
+var product = session.Load<dynamic>("products/1-A");
+Console.WriteLine(product.Name);
 ````
+
+Run it with `dotnet run`.
 
 ## Understanding the Concept of `Unique Identifiers`
 
@@ -140,27 +130,31 @@ You could define a very basic model to handle our product information.
 ````csharp
 public class Product
 {
-    public string Id { get; set; }
-    public string Name { get; set; }
+    public string? Id { get; set; }
+    public string? Name { get; set; }
 }
 ````
+
+> The `?` marks the properties as nullable. New .NET projects warn you about properties that
+> could be `null`, and since RavenDB is schemaless, any field can be missing from a document.
 
 That's good enough if you just want to load partial information of the documents.
 But you should always define or model classes as complete as possible.
 
 In this exercise, you can ask the `Studio` to provide type information compatible with
-Northwind through `Settings`/`Create Sample Data`/`View C# classes`.
+Northwind through `Tasks` → `Create Sample Data` → `Show C# classes`.
 
-You can even request the model class while editing a document clicking in the caret next to
-`Copy to clipboard`, then `Copy as C# class`.
+You can also get the model class while editing a document: click the arrow next to
+`Copy to Clipboard`, then `View the C# Class`. The Studio generates `string` properties; add
+the `?` to them as above.
 
 ````csharp
 public class Product
 {
-    public string Name { get; set; }
-    public string Supplier { get; set; }
-    public string Category { get; set; }
-    public string QuantityPerUnit { get; set; }
+    public string? Name { get; set; }
+    public string? Supplier { get; set; }
+    public string? Category { get; set; }
+    public string? QuantityPerUnit { get; set; }
     public float PricePerUnit { get; set; }
     public int UnitsInStock { get; set; }
     public int UnitsOnOrder { get; set; }
@@ -177,11 +171,9 @@ is no base class, attributes or even virtual members.
 Starting to use model classes is really easy with RavenDB.
 
 ````csharp
-using (var session = documentStore.OpenSession())
-{
-    var p = session.Load<Product>("products/1-A");
-    System.Console.WriteLine(p.Name);
-}
+using var session = documentStore.OpenSession();
+var product = session.Load<Product>("products/1-A");
+Console.WriteLine(product.Name);
 ````
 The code is the same as before but you are using the `Product` class instead of `dynamic`.
 
@@ -192,42 +184,34 @@ Here is the complete code for this exercise.
 ````csharp
 using Raven.Client.Documents;
 
-namespace Northwind
+using var documentStore = new DocumentStore
 {
-    class Program
-    {
-        static void Main()
-        {
-            var documentStore = new DocumentStore
-            {
-                Urls = new { "http://localhost:8080" },
-                Database = "Northwind"
-            };
+    Urls = ["http://localhost:8080"],
+    Database = "Northwind"
+};
 
-            documentStore.Initialize();
+documentStore.Initialize();
 
-            using (var session = documentStore.OpenSession())
-            {
-                var p = session.Load<Product>("products/1-A");
-                System.Console.WriteLine(p.Name);
-            }
-        }
-    }
+using var session = documentStore.OpenSession();
+var product = session.Load<Product>("products/1-A");
+Console.WriteLine(product.Name);
 
-    public class Product
-    {
-        public string Name { get; set; }
-        public string Supplier { get; set; }
-        public string Category { get; set; }
-        public string QuantityPerUnit { get; set; }
-        public float PricePerUnit { get; set; }
-        public int UnitsInStock { get; set; }
-        public int UnitsOnOrder { get; set; }
-        public bool Discontinued { get; set; }
-        public int ReorderLevel { get; set; }
-    }
+public class Product
+{
+    public string? Name { get; set; }
+    public string? Supplier { get; set; }
+    public string? Category { get; set; }
+    public string? QuantityPerUnit { get; set; }
+    public float PricePerUnit { get; set; }
+    public int UnitsInStock { get; set; }
+    public int UnitsOnOrder { get; set; }
+    public bool Discontinued { get; set; }
+    public int ReorderLevel { get; set; }
 }
 ````
+
+> Classes must come after the top-level statements in `Program.cs`. You can also put them in
+> their own files.
 
 ## Great job! 
 

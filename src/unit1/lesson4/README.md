@@ -13,9 +13,9 @@ You've already used the document store in the previous example. Now it is time
 to understand its purpose.
 
 ````csharp
-var documentStore = new DocumentStore
-{ 
-    Urls = new [] {"http://localhost:8080"},
+using var documentStore = new DocumentStore
+{
+    Urls = ["http://localhost:8080"],
     Database = "Northwind"
 };
 
@@ -40,23 +40,21 @@ a typical initialization pattern.
 
 ### Step 1: Making the Document Store Instance Singleton
 
+Add a new file named `DocumentStoreHolder.cs` to your project:
+
 ```csharp
+using Raven.Client.Documents;
+
 public static class DocumentStoreHolder
 {
     private static readonly Lazy<IDocumentStore> LazyStore =
-        new Lazy<IDocumentStore>(() =>
+        new(() => new DocumentStore
         {
-            var store = new DocumentStore
-            {
-                Urls = new[] { "http://localhost:8080" },
-                Database = "Northwind"
-            };
+            Urls = ["http://localhost:8080"],
+            Database = "Northwind"
+        }.Initialize());
 
-            return store.Initialize();
-        });
-
-    public static IDocumentStore Store =>
-        LazyStore.Value;
+    public static IDocumentStore Store => LazyStore.Value;
 }
 ```
 The use of Lazy ensures that the document store is only created once, without
@@ -64,22 +62,17 @@ having to worry about locking or other thread safety issues.
 
 ### Step 2: Using the Singleton `DocumentStore` Instance
 
-Now you can improve your code to use the `DocumentStoreHolder`.
+Now you can improve your code to use the `DocumentStoreHolder`. Replace the code at the top
+of `Program.cs` (keep the `Product` class below it):
 
 ```csharp
-class Program
-{
-    static void Main()
-    {
-
-        using (var session = DocumentStoreHolder.Store.OpenSession())
-        {
-            var p = session.Load<Product>("products/1-A");
-            System.Console.WriteLine(p.Name);
-        }
-    }
-}
+using var session = DocumentStoreHolder.Store.OpenSession();
+var product = session.Load<Product>("products/1-A");
+Console.WriteLine(product.Name);
 ```
+
+The document store is no longer created in `Program.cs`, so you don't need the
+`using Raven.Client.Documents;` line there anymore.
 
 ## Introducing Conventions
 
