@@ -67,20 +67,21 @@ save it, and open the `Revisions` tab on the right to see the list of revisions.
 Retrieving revisions for a document is pretty simple.
 
 ```csharp
-static void Main(string[] args)
-{
-    using (var session = DocumentStoreHolder.Store.OpenSession())
-    {
-        var revisions = session.Advanced.Revisions
-            .GetFor<Employee>("employees/7-A");
+using NorthwindModels;
 
-        foreach (var revision in revisions)
-        {
-            // process revision
-        }
-    }
+using var session = DocumentStoreHolder.Store.OpenAsyncSession();
+
+var revisions = await session.Advanced.Revisions
+    .GetForAsync<Employee>("employees/7-A");
+
+foreach (var revision in revisions)
+{
+    Console.WriteLine($"{revision.FirstName} {revision.LastName} - {revision.Title}");
 }
 ```
+
+This uses the `DocumentStoreHolder.cs` and [NorthwindModels.cs](../../unit1/lesson5/NorthwindModels.cs)
+files from Unit 1. Revisions are returned newest first.
 
 ## Great Job!
 

@@ -20,8 +20,11 @@ occurs?
 
 ## Exercise: Creating a Data Subscription
 
-> Data subscriptions require a license. The free Developer license is enough to follow this
-> lesson. See [Unit 1, Lesson 1](../../unit1/lesson1/README.md#getting-a-free-developer-license) for how to get and register it.
+> Subscription workers connect to RavenDB's TCP port (`38888`), not only the HTTP port. If you
+> run RavenDB in Docker, the container needs `-p 38888:38888`, as in the
+> [Unit 1, Lesson 1](../../unit1/lesson1/README.md) command. If you started your container
+> without it, recreate it with that command (your data is kept in the volumes). Otherwise the
+> worker keeps trying to connect and never receives any documents.
 
 Open the Studio and the Northwind database.
 
@@ -54,84 +57,78 @@ it informs the server about the progress and the server is ready to send the nex
 
 ### Step 1: Create a new project and install the `RavenDB.Client` package
 
-Start Visual Studio and create a new `Console Application Project` named
-`BatchOperationsWithRavenDB`. Then, in the `Package Manager Console`, issue the following
-command:
+Create a new console application named `DataSubscriptions` and add the `RavenDB.Client` package:
 
-```powershell
-Install-Package RavenDB.Client -Version 5.4.5
+```
+dotnet new console -n DataSubscriptions
+cd DataSubscriptions
+dotnet add package RavenDB.Client --version 7.2.10
 ```
 
 ### Step 2: Initialize the `DocumentStore`
 
-Let's manage the `DocumentStore` using our great friend the `DocumentStoreHolder` pattern.  
+Let's manage the `DocumentStore` using our great friend the `DocumentStoreHolder` pattern. Add a new
+file named `DocumentStoreHolder.cs`:
 
 ````csharp
-using System;
-using Raven.Client;
 using Raven.Client.Documents;
 
-namespace BatchOperationsWithRavenDB
+public static class DocumentStoreHolder
 {
-    public static class DocumentStoreHolder
-    {
-        private static readonly Lazy<IDocumentStore> LazyStore =
-            new Lazy<IDocumentStore>(() =>
-            {
-                var store = new DocumentStore
-                {
-                    Urls = new[] { "http://localhost:8080" },
-                    Database = "Northwind"
-                };
+    private static readonly Lazy<IDocumentStore> LazyStore =
+        new(() => new DocumentStore
+        {
+            Urls = ["http://localhost:8080"],
+            Database = "Northwind"
+        }.Initialize());
 
-                return store.Initialize();
-            });
-
-        public static IDocumentStore Store =>
-            LazyStore.Value;
-    }
+    public static IDocumentStore Store => LazyStore.Value;
 }
 ````
 
 ### Step 3: Subscribing...
 
-Subscriptions are consumed by processing batches of documents received from the server. 
-We need to get an instance of `SubscriptionWorker`.
-
-Add `using System.Threading.Tasks;` and `using static System.Console;` at the top of `Program.cs`, then write an `async Main` method:
+Subscriptions are consumed by processing batches of documents received from the server.
+We need to get an instance of `SubscriptionWorker`. Replace the content of `Program.cs` with:
 
 ```csharp
-static async Task Main(string[] args)
+using static System.Console;
+
+await using var subscriptionWorker = DocumentStoreHolder.Store
+    .Subscriptions
+    .GetSubscriptionWorker<Order>("Big Orders");
+
+// Called when the worker loses its connection and is about to reconnect.
+subscriptionWorker.OnSubscriptionConnectionRetry += exception =>
+    WriteLine($"Connection lost, retrying: {exception.Message}");
+
+WriteLine("Waiting for big orders... Press Ctrl+C to exit.");
+
+try
 {
-    await using var subscriptionWorker = DocumentStoreHolder.Store
-        .Subscriptions
-        .GetSubscriptionWorker<Order>("Big Orders");
-
-    // Called when the worker loses its connection and is about to reconnect.
-    subscriptionWorker.OnSubscriptionConnectionRetry += exception =>
-        WriteLine($"Connection lost, retrying: {exception.Message}");
-
-    WriteLine("Waiting for big orders... Press Ctrl+C to exit.");
-
-    try
+    // Run() keeps processing batches until the subscription stops.
+    await subscriptionWorker.Run(batch =>
     {
-        // Run() keeps processing batches until the subscription stops.
-        await subscriptionWorker.Run(batch =>
+        foreach (var order in batch.Items)
         {
-            foreach (var order in batch.Items)
-            {
-                // business logic here.
-                WriteLine(order.Id);
-            }
-        });
-    }
-    catch (Exception e)
-    {
-        // For example, the subscription was deleted or the server can't be reached.
-        WriteLine($"Subscription stopped: {e.Message}");
-    }
+            // business logic here.
+            WriteLine(order.Id);
+        }
+    });
+}
+catch (Exception e)
+{
+    // For example, the subscription was deleted or the server can't be reached.
+    WriteLine($"Subscription stopped: {e.Message}");
+}
+
+public class Order
+{
+    public string? Id { get; set; }
 }
 ```
+
+The worker only needs the properties you use, so the `Order` class has just the `Id`.
 
 ## How Data Subscriptions Work
 

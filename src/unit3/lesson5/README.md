@@ -17,79 +17,60 @@ In this exercise, you will learn how to get notifications whenever any document 
 
 ### Step 1: Create a new project and install the `RavenDB.Client` and `System.Reactive` packages
 
-Start Visual Studio and create a new `Console Application Project` named
-`BasicsOfChangesAPI`. Then, in the `Package Manager Console`, issue the following
-commands:
+Create a new console application named `BasicsOfChangesAPI` and add the packages:
 
-```powershell
-Install-Package RavenDB.Client -Version 5.4.5
-Install-Package System.Reactive
+```
+dotnet new console -n BasicsOfChangesAPI
+cd BasicsOfChangesAPI
+dotnet add package RavenDB.Client --version 7.2.10
+dotnet add package System.Reactive
 ```
 
 Yeap! RavenDB is reactive!
 
 ### Step 2: Initialize the `DocumentStore`
 
-As you already know, we will manage the `DocumentStore` using our great friend `DocumentStoreHolder` pattern.  
+As you already know, we will manage the `DocumentStore` using our great friend `DocumentStoreHolder` pattern.
+Add a new file named `DocumentStoreHolder.cs`:
 
 ````csharp
-using System;
-using Raven.Client;
 using Raven.Client.Documents;
 
-namespace BasicsOfChangesAPI
+public static class DocumentStoreHolder
 {
-    public static class DocumentStoreHolder
-    {
-        private static readonly Lazy<IDocumentStore> LazyStore =
-            new Lazy<IDocumentStore>(() =>
-            {
-                var store = new DocumentStore
-                {
-                    Urls = new[] { "http://localhost:8080" },
-                    Database = "Northwind"
-                };
+    private static readonly Lazy<IDocumentStore> LazyStore =
+        new(() => new DocumentStore
+        {
+            Urls = ["http://localhost:8080"],
+            Database = "Northwind"
+        }.Initialize());
 
-                return store.Initialize();
-            });
-
-        public static IDocumentStore Store =>
-            LazyStore.Value;
-    }
+    public static IDocumentStore Store => LazyStore.Value;
 }
 ````
 
 ### Step 3: Subscribing to changes
 
-Now it's time to subscribe!
+Now it's time to subscribe! Replace the content of `Program.cs` with:
 
 ````csharp
-using System;
-using Raven.Client;
-using Raven.Client.Documents;
+using static System.Console;
 
-namespace BasicsOfChangesAPI
-{
-    using static Console;
+var observable = DocumentStoreHolder.Store
+    .Changes()
+    .ForAllDocuments();
 
-    class Program
-    {
-        static void Main(string[] args)
-        {
-            var subscription = DocumentStoreHolder.Store
-                .Changes()
-                .ForAllDocuments()
-                .Subscribe(change =>
-                    WriteLine($"{change.Type} on document {change.Id}"));
+using var subscription = observable.Subscribe(change =>
+    WriteLine($"{change.Type} on document {change.Id}"));
 
-            WriteLine("Press any key to exit...");
-            ReadKey();
+// Wait until the server confirms the subscription
+await observable.EnsureSubscribedNow();
 
-            subscription.Dispose();
-        }
-    }
-}
+WriteLine("Listening for changes. Press any key to exit...");
+ReadKey();
 ````
+
+The `Subscribe(change => ...)` overload comes from the `System.Reactive` package.
 
 Now every time something changes a document in the server (Put, Delete), your application will get notified. Test it! Change some documents using the Studio and confirm it.
 

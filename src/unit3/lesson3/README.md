@@ -25,23 +25,20 @@ You already used a command in the [previous lesson](../lesson2/README.md) to get
 the metadata information from the server. Let's recall it.
 
 ````csharp
-static void Main()
-{
-    using (var session = DocumentStoreHolder.Store.OpenSession())
-    {
-        var command = new GetDocumentsCommand(
-            "products/1-a", null, metadataOnly: true);
-        session.Advanced.RequestExecutor.Execute(
-            command, session.Advanced.Context);
-        var result = (BlittableJsonReaderObject)command.Result.Results[0];
-        var metadata = (BlittableJsonReaderObject)result["@metadata"];
+using var session = DocumentStoreHolder.Store.OpenAsyncSession();
 
-        foreach (var propertyName in metadata.GetPropertyNames())
-        {
-            metadata.TryGet<object>(propertyName, out var value);
-            Console.WriteLine($"{propertyName}: {value}");
-        }
-    }
+var command = new GetDocumentsCommand(
+    DocumentStoreHolder.Store.Conventions, "products/1-A", includes: null, metadataOnly: true);
+
+await session.Advanced.RequestExecutor.ExecuteAsync(command, session.Advanced.Context);
+
+var result = (BlittableJsonReaderObject)command.Result.Results[0];
+var metadata = (BlittableJsonReaderObject)result["@metadata"];
+
+foreach (var propertyName in metadata.GetPropertyNames())
+{
+    metadata.TryGet<object>(propertyName, out var value);
+    Console.WriteLine($"{propertyName}: {value}");
 }
 ````
 
@@ -49,48 +46,55 @@ The `GetDocumentsCommand` method exposes a low-level way to get the metadata fro
 
 ## Exercise: Adding an order's line into an order document without loading the entire document
 
-Consider the document `orders/816-a` from the Northwind database.
+Consider the document `orders/816-A` from the Northwind database.
 
-````csharp
+````json
 {
-    "Company": "companies/37",
-    "Employee": "employees/3",
-    "OrderedAt": "1998-04-30T00:00:00.0000000",
-    "RequireAt": "1998-05-28T00:00:00.0000000",
-    "ShippedAt": "1998-05-06T00:00:00.0000000",
-    "ShipTo": {
-        "Line1": "8 Johnstown Road",
-        "Line2": null,
-        "City": "Cork",
-        "Region": "Co. Cork",
-        "PostalCode": null,
-        "Country": "Ireland"
-    },
-    "ShipVia": "shippers/2",
+    "Company": "companies/37-A",
+    "Employee": "employees/3-A",
     "Freight": 81.73,
     "Lines": [
         {
-            "Product": "products/34",
+            "Discount": 0.0,
+            "PricePerUnit": 14.0,
+            "Product": "products/34-A",
             "ProductName": "Sasquatch Ale",
-            "PricePerUnit": 14,
-            "Quantity": 30,
-            "Discount": 0
+            "Quantity": 30
         },
         {
-            "Product": "products/40",
-            "ProductName": "Boston Crab Meat",
+            "Discount": 0.1,
             "PricePerUnit": 18.4,
-            "Quantity": 40,
-            "Discount": 0.1
+            "Product": "products/40-A",
+            "ProductName": "Boston Crab Meat",
+            "Quantity": 40
         },
         {
-            "Product": "products/41",
-            "ProductName": "Jack's New England Clam Chowder",
+            "Discount": 0.1,
             "PricePerUnit": 9.65,
-            "Quantity": 30,
-            "Discount": 0.1
+            "Product": "products/41-A",
+            "ProductName": "Jack's New England Clam Chowder",
+            "Quantity": 30
         }
-    ]
+    ],
+    "OrderedAt": "1998-04-30T00:00:00.0000000",
+    "RequireAt": "1998-05-28T00:00:00.0000000",
+    "ShipTo": {
+        "City": "Cork",
+        "Country": "Ireland",
+        "Line1": "8 Johnstown Road",
+        "Line2": null,
+        "Location": {
+            "Latitude": 51.9126151,
+            "Longitude": -8.3223801
+        },
+        "PostalCode": null,
+        "Region": "Co. Cork"
+    },
+    "ShipVia": "shippers/2-A",
+    "ShippedAt": "1998-05-06T00:00:00.0000000",
+    "@metadata": {
+        "@collection": "Orders"
+    }
 }
 ````
 
@@ -98,42 +102,32 @@ What if you want to add an order's line? Would we need to load the entire docume
 
 ### Step 1: Create a new project and install `RavenDB.Client` package
 
-Start Visual Studio and create a new `Console Application Project` named
-`UsingCommands`. Then, in the `Package Manager Console`, issue the following
-command:
+Create a new console application named `UsingCommands` and add the `RavenDB.Client` package:
 
-```powershell
-Install-Package RavenDB.Client -Version 5.4.5
+```
+dotnet new console -n UsingCommands
+cd UsingCommands
+dotnet add package RavenDB.Client --version 7.2.10
 ```
 
 ### Step 2: Initialize the `DocumentStore`
 
-Let's manage the `DocumentStore` using our great friend `DocumentStoreHolder` pattern.  
+Let's manage the `DocumentStore` using our great friend `DocumentStoreHolder` pattern. Add a new
+file named `DocumentStoreHolder.cs`:
 
 ````csharp
-using System;
-using Raven.Client;
 using Raven.Client.Documents;
 
-namespace GettingMetadata
+public static class DocumentStoreHolder
 {
-    public static class DocumentStoreHolder
-    {
-        private static readonly Lazy<IDocumentStore> LazyStore =
-            new Lazy<IDocumentStore>(() =>
-            {
-                var store = new DocumentStore
-                {
-                    Urls = new[] { "http://localhost:8080" },
-                    Database = "Northwind"
-                };
+    private static readonly Lazy<IDocumentStore> LazyStore =
+        new(() => new DocumentStore
+        {
+            Urls = ["http://localhost:8080"],
+            Database = "Northwind"
+        }.Initialize());
 
-                return store.Initialize();
-            });
-
-        public static IDocumentStore Store =>
-            LazyStore.Value;
-    }
+    public static IDocumentStore Store => LazyStore.Value;
 }
 ````
 
@@ -143,84 +137,75 @@ Remember to have started the RavenDB server.
 
 It's easy to change the document.
 
-We can use the untyped API, which is useful when you don't have 
-C# types to represent your model.
+We can use the untyped API, which is useful when you don't have
+C# types to represent your model. Replace the content of `Program.cs` with:
 
 ````csharp
-static void Main()
-{
-    using (var session = DocumentStoreHolder.Store.OpenSession())
+using Raven.Client.Documents.Commands.Batches;
+using Raven.Client.Documents.Operations;
+
+using var session = DocumentStoreHolder.Store.OpenAsyncSession();
+
+session.Advanced.Defer(new PatchCommandData(
+    id: "orders/816-A",
+    changeVector: null,
+    patch: new PatchRequest
     {
-        session.Advanced.Defer(new PatchCommandData(
-            id: "orders/816-A",
-            changeVector: null,
-            patch: new PatchRequest
+        Script = "this.Lines.push(args.NewLine)",
+        Values =
+        {
+            ["NewLine"] = new
             {
-                Script = "this.Lines.push(args.NewLine)",
-                Values =
-                {
-                    {
-                        "NewLine", new 
-                        {
-                            Product = "products/1-a",
-                            ProductName = "Chai",
-                            PricePerUnit=18M,
-                            Quantity=1,
-                            Discount=0
-                        }
-                    }
-                }
-
-            },
-            patchIfMissing: null));
-
-        session.SaveChanges();
-    }
-}
-````
-
-In this example, you used the `Patch` command which performs partial document updates without having to load,
-modify, and save a full document. The `Script` needs to be in JavaScript.  
-
-You can use the typed version as well.
-
-```csharp
-static void Main()
-{
-    using (var session = DocumentStoreHolder.Store.OpenSession())
-    {
-        session.Advanced.Patch<Order, OrderLine>("orders/816-A",
-            x => x.Lines,
-            lines => lines.Add(new OrderLine
-            {
-                Product = "products/1-a",
+                Product = "products/1-A",
                 ProductName = "Chai",
                 PricePerUnit = 18M,
                 Quantity = 1,
                 Discount = 0
-            }));
-                
-        session.SaveChanges();
-    }
-}
-```
-As usual, you don't need the complete model classes.
+            }
+        }
+    },
+    patchIfMissing: null));
+
+await session.SaveChangesAsync();
+````
+
+In this example, you used the `Patch` command which performs partial document updates without having to load,
+modify, and save a full document. The `Script` needs to be in JavaScript.
+
+You can use the typed version as well:
+
 ```csharp
+using var session = DocumentStoreHolder.Store.OpenAsyncSession();
+
+session.Advanced.Patch<Order, OrderLine>("orders/816-A",
+    x => x.Lines,
+    lines => lines.Add(new OrderLine
+    {
+        Product = "products/1-A",
+        ProductName = "Chai",
+        PricePerUnit = 18M,
+        Quantity = 1,
+        Discount = 0
+    }));
+
+await session.SaveChangesAsync();
+
 public class Order
 {
-    public List<OrderLine> Lines { get; set; }
+    public List<OrderLine> Lines { get; set; } = [];
 }
 
 public class OrderLine
 {
-    public string Product { get; set; }
-    public string ProductName { get; set; }
+    public string? Product { get; set; }
+    public string? ProductName { get; set; }
     public decimal PricePerUnit { get; set; }
     public int Quantity { get; set; }
     public decimal Discount { get; set; }
 }
 ```
 
+As usual, you don't need the complete model classes.
 
 This version is a lot easier. Right?
 
@@ -228,6 +213,6 @@ This version is a lot easier. Right?
 
 Awesome! 
 
-If you want to know more about Patching we recomend you to use the [documentation](https://docs.ravendb.net/documents/patching-documents/patch-a-single-document/api-overview)
+If you want to know more about Patching we recommend reading the [documentation](https://docs.ravendb.net/documents/patching-documents/patch-a-single-document/api-overview)
 
 **Let's move onto [Lesson 4](../lesson4/README.md).**
