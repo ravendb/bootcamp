@@ -9,7 +9,7 @@ Let me provide you a quick start demo.
 
 ````csharp
 // storing a new document
-string categoryId;
+string? categoryId;
 using (var session = DocumentStoreHolder.Store.OpenSession())
 {
     var newCategory = new Category
@@ -61,6 +61,10 @@ entity instance.
 
 **All the changes are applied on the server side only after you call the `SaveChanges` method.**
 
+> Each part of this demo opens its own session, so it uses `using (...) { }` blocks to end each
+> session before the next one starts. Elsewhere in the bootcamp we use the shorter
+> `using var session = ...;` form, which keeps the session until the end of the method.
+
 > The session implements the Unit of Work pattern. Learn more reading the [official documentation](https://docs.ravendb.net/client-api/session/what-is-a-session-and-how-does-it-work).
 
 ## Modifying Documents with the `Store` Method
@@ -80,11 +84,9 @@ public class CategoryRepository
     // ...
     public void Update(Category category)
     {
-        var (session = DocumentStoreHolder.Store.OpenSession())
-        {
-            session.Store(category);
-            session.SaveChanges();
-        }
+        using var session = DocumentStoreHolder.Store.OpenSession();
+        session.Store(category);
+        session.SaveChanges();
     }
     // ...
 }
@@ -99,286 +101,241 @@ list of contacts.
 
 ### Step 1: Create a new project and install the `RavenDB.Client` package
 
-Start Visual Studio and create a new `Console Application Project` named
-Contacts Manager. Then, in the `Package Manager Console`, issue the following
-command:
+Create a new console application named `ContactsManager` and add the `RavenDB.Client` package:
 
-```powershell
-Install-Package RavenDB.Client -Version 5.4.5
 ```
-
-This will install RavenDB.Client binaries, which you will need in order
-to compile your code.
-
-Then you will need to add the `using` namespace at the top of `Program.cs`:
-
-````csharp
-using Raven.Client;
-using Raven.Client.Documents.Linq;
-````
+dotnet new console -n ContactsManager
+cd ContactsManager
+dotnet add package RavenDB.Client --version 7.2.10
+```
 
 ### Step 2: Initialize the `DocumentStore`
 
 Let's do it using our good friend pattern `DocumentStoreHolder`. You learned about it in
 [Lesson 4](../lesson4/README.md).
 
-Note that, if the database specified in the `Database` property does not exist, the code below will create automatically one for you. The next time that you'll run your application again, the `ContactsManager` database won't re-created anymore and your application will able to resuse this one.
+This time the holder also creates the `ContactsManager` database if it doesn't exist yet. The next
+time you run your application, the database already exists and your application reuses it.
+
+Add a new file named `DocumentStoreHolder.cs`:
 
 ````csharp
-using System;
 using Raven.Client.Documents;
 using Raven.Client.ServerWide;
 using Raven.Client.ServerWide.Operations;
 
-namespace ContactsManager
+public static class DocumentStoreHolder
 {
-    public static class DocumentStoreHolder
+    private static readonly Lazy<IDocumentStore> LazyStore = new(() =>
     {
-        private static readonly Lazy<IDocumentStore> LazyStore =
-            new Lazy<IDocumentStore>(() =>
-            {
-                var store = new DocumentStore
-                {
-                    Urls = new[] { "http://localhost:8080" },
-                    Database = "ContactsManager"
-                };
+        var store = new DocumentStore
+        {
+            Urls = ["http://localhost:8080"],
+            Database = "ContactsManager"
+        };
 
-                store.Initialize();
+        store.Initialize();
 
-                // Try to retrieve a record of this database
-                var databaseRecord = store.Maintenance.Server.Send(new GetDatabaseRecordOperation(store.Database));
+        // Create the database if it doesn't exist yet
+        var databaseRecord = store.Maintenance.Server.Send(new GetDatabaseRecordOperation(store.Database));
 
-                if (databaseRecord != null)
-                    return store;
+        if (databaseRecord == null)
+        {
+            store.Maintenance.Server.Send(new CreateDatabaseOperation(new DatabaseRecord(store.Database)));
+        }
 
-                var createDatabaseOperation =
-                    new CreateDatabaseOperation(new DatabaseRecord(store.Database));
+        return store;
+    });
 
-                store.Maintenance.Server.Send(createDatabaseOperation);
-
-                return store;
-            });
-
-        public static IDocumentStore Store =>
-            LazyStore.Value;
-    }
+    public static IDocumentStore Store => LazyStore.Value;
 }
 ````
 
-### Step 3: Instancing and running
+### Step 3: Create the model class
 
-Now that we have a `DocumentStoreHolder` correctly implemented, let's write
-some application code.
-
-````csharp
-using System;
-using System.Linq;
-using Raven.Client;
-using Raven.Client.Documents;
-
-namespace ContactsManager
-{
-    class Program
-    {
-        static void Main(string[] args)
-        {
-            new Program().Run();
-        }
-
-        private void Run()
-        {
-        }
-    }
-}
-````
-
-I don't like the idea of having too many static methods.
-
-### Step 4: Create the model class
-
-In this exercise we will use a very simple model class.
+In this exercise we will use a very simple model class. Add a new file named `Contact.cs`:
 
 ````csharp
 public class Contact
 {
-    public string Id { get; set; }
-    public string Name { get; set; }
-    public string Email { get; set; }
-}
-````
-### Step 5: Implementing a basic options menu
-
-Let's implement a basic console menu that permits the user to select
-which operation should be executed.
-
-````csharp
-private void Run()
-{
-    while (true)
-    {
-        Console.WriteLine("Please, press:");
-        Console.WriteLine("C - Create");
-        Console.WriteLine("R - Retrieve");
-        Console.WriteLine("U - Update");
-        Console.WriteLine("D - Delete");
-        Console.WriteLine("Q - Query all contacts (limit to 128 items)");
-
-        var input = Console.ReadKey();
-
-        Console.WriteLine("\n------------");
-
-        switch (input.Key)
-        {
-            case ConsoleKey.C:
-                CreateContact();
-                break;
-            case ConsoleKey.R:
-                RetrieveContact();
-                break;
-            case ConsoleKey.U:
-                UpdateContact();
-                break;
-            case ConsoleKey.D:
-                DeleteContact();
-                break;
-            case ConsoleKey.Q:
-                QueryAllContacts();
-                break;
-            default:
-                return;
-        }
-
-        Console.WriteLine("------------");
-    }
-}
-````
-### Step 6: Implementing the logic to create a new contact
-
-````csharp
-private void CreateContact()
-{
-    using (var session = DocumentStoreHolder.Store.OpenSession())
-    {
-        Console.WriteLine("Name: ");
-        var name = Console.ReadLine();
-
-        Console.WriteLine("Email: ");
-        var email = Console.ReadLine();
-
-        var contact = new Contact
-        {
-            Name = name,
-            Email = email
-        };
-
-        session.Store(contact);
-
-        Console.WriteLine($"New Contact ID {contact.Id}");
-
-        session.SaveChanges();
-    }
+    public string? Id { get; set; }
+    public string? Name { get; set; }
+    public string? Email { get; set; }
 }
 ````
 
-### Step 7: Retrieving information
+### Step 4: Implementing a basic options menu
+
+Now let's write some application code. Replace the content of `Program.cs` with a basic console
+menu that lets the user select which operation should be executed. The operations are empty
+local functions for now. You will implement them in the next steps.
 
 ````csharp
-private void RetrieveContact()
-{
-    Console.WriteLine("Enter the contact id: ");
-    var id = Console.ReadLine();
-    var contactsReference = $"contacts/{id}-A";
-	
-    using (var session = DocumentStoreHolder.Store.OpenSession())
-    {
-        var contact = session.Load<Contact>(contactsReference);
+using static System.Console;
 
-        if (contact == null)
-        {
-            Console.WriteLine("Contact not found.");
+while (true)
+{
+    WriteLine("Please, press:");
+    WriteLine("C - Create");
+    WriteLine("R - Retrieve");
+    WriteLine("U - Update");
+    WriteLine("D - Delete");
+    WriteLine("Q - Query all contacts");
+
+    var input = ReadKey();
+
+    WriteLine("\n------------");
+
+    switch (input.Key)
+    {
+        case ConsoleKey.C:
+            CreateContact();
+            break;
+        case ConsoleKey.R:
+            RetrieveContact();
+            break;
+        case ConsoleKey.U:
+            UpdateContact();
+            break;
+        case ConsoleKey.D:
+            DeleteContact();
+            break;
+        case ConsoleKey.Q:
+            QueryAllContacts();
+            break;
+        default:
             return;
-        }
-
-        Console.WriteLine($"Name: {contact.Name}");
-        Console.WriteLine($"Email: {contact.Email}");
     }
+
+    WriteLine("------------");
+}
+
+static void CreateContact() { }
+static void RetrieveContact() { }
+static void UpdateContact() { }
+static void DeleteContact() { }
+static void QueryAllContacts() { }
+````
+
+### Step 5: Implementing the logic to create a new contact
+
+Replace the empty `CreateContact` function with:
+
+````csharp
+static void CreateContact()
+{
+    using var session = DocumentStoreHolder.Store.OpenSession();
+
+    WriteLine("Name: ");
+    var name = ReadLine();
+
+    WriteLine("Email: ");
+    var email = ReadLine();
+
+    var contact = new Contact
+    {
+        Name = name,
+        Email = email
+    };
+
+    session.Store(contact);
+
+    WriteLine($"New Contact ID {contact.Id}");
+
+    session.SaveChanges();
 }
 ````
 
-
-### Step 8: Updating a contact
+### Step 6: Retrieving information
 
 ````csharp
-private void UpdateContact()
+static void RetrieveContact()
 {
-    Console.WriteLine("Enter the contact id: ");
-    var id = Console.ReadLine();
+    WriteLine("Enter the contact id: ");
+    var id = ReadLine();
     var contactsReference = $"contacts/{id}-A";
 
-    using (var session = DocumentStoreHolder.Store.OpenSession())
+    using var session = DocumentStoreHolder.Store.OpenSession();
+    var contact = session.Load<Contact>(contactsReference);
+
+    if (contact == null)
     {
-        var contact = session.Load<Contact>(contactsReference);
-
-        if (contact == null)
-        {
-            Console.WriteLine("Contact not found.");
-            return;
-        }
-
-        Console.WriteLine($"Actual name: {contact.Name}");
-        Console.WriteLine("New name: ");
-        contact.Name = Console.ReadLine();
-
-        Console.WriteLine($"Actual email: {contact.Email}");
-        Console.WriteLine("New email address: ");
-        contact.Email = Console.ReadLine();
-
-        session.SaveChanges();
+        WriteLine("Contact not found.");
+        return;
     }
+
+    WriteLine($"Name: {contact.Name}");
+    WriteLine($"Email: {contact.Email}");
 }
 ````
 
-### Step 9: Deleting a contact
+### Step 7: Updating a contact
 
 ````csharp
-private void DeleteContact()
+static void UpdateContact()
 {
-    Console.WriteLine("Enter the contact id: ");
-    var id = Console.ReadLine();
+    WriteLine("Enter the contact id: ");
+    var id = ReadLine();
     var contactsReference = $"contacts/{id}-A";
 
-    using (var session = DocumentStoreHolder.Store.OpenSession())
+    using var session = DocumentStoreHolder.Store.OpenSession();
+    var contact = session.Load<Contact>(contactsReference);
+
+    if (contact == null)
     {
-        var contact = session.Load<Contact>(contactsReference);
-
-        if (contact == null)
-        {
-            Console.WriteLine("Contact not found.");
-            return;
-        }
-
-        session.Delete(contact);
-        session.SaveChanges();
+        WriteLine("Contact not found.");
+        return;
     }
+
+    WriteLine($"Actual name: {contact.Name}");
+    WriteLine("New name: ");
+    contact.Name = ReadLine();
+
+    WriteLine($"Actual email: {contact.Email}");
+    WriteLine("New email address: ");
+    contact.Email = ReadLine();
+
+    session.SaveChanges();
 }
 ````
 
-### Step 10: List all contacts
+### Step 8: Deleting a contact
 
 ````csharp
-private void QueryAllContacts()
+static void DeleteContact()
 {
-    using (var session = DocumentStoreHolder.Store.OpenSession())
+    WriteLine("Enter the contact id: ");
+    var id = ReadLine();
+    var contactsReference = $"contacts/{id}-A";
+
+    using var session = DocumentStoreHolder.Store.OpenSession();
+    var contact = session.Load<Contact>(contactsReference);
+
+    if (contact == null)
     {
-        var contacts = session.Query<Contact>().ToList();
-
-        foreach (var contact in contacts)
-        {
-            Console.WriteLine($"{contact.Id} - {contact.Name} - {contact.Email}");
-        }
-
-        Console.WriteLine($"{contacts.Count} contacts found.");
+        WriteLine("Contact not found.");
+        return;
     }
+
+    session.Delete(contact);
+    session.SaveChanges();
+}
+````
+
+### Step 9: List all contacts
+
+````csharp
+static void QueryAllContacts()
+{
+    using var session = DocumentStoreHolder.Store.OpenSession();
+    var contacts = session.Query<Contact>().ToList();
+
+    foreach (var contact in contacts)
+    {
+        WriteLine($"{contact.Id} - {contact.Name} - {contact.Email}");
+    }
+
+    WriteLine($"{contacts.Count} contacts found.");
 }
 ````
 

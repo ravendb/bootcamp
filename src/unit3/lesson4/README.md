@@ -18,8 +18,7 @@ statements.
 UPDATE Products SET Price = Price * 1.1 WHERE Discontinued = false;
 ```
 
-Anyway, this is not the case when using NoSQL databases, where set
-based operations are not supported.
+Many NoSQL databases don't support set based operations like these.
 
 ## RavenDB Approach for Batch Operations
 
@@ -35,63 +34,59 @@ non-discontinued products.
 
 ### Step 1: Create a new project and install the `RavenDB.Client` package
 
-Start Visual Studio and create a new `Console Application Project` named
-`BatchOperationsWithRavenDB`. Then, in the `Package Manager Console`, issue the following
-command:
+Create a new console application named `BatchOperationsWithRavenDB` and add the `RavenDB.Client` package:
 
-```powershell
-Install-Package RavenDB.Client -Version 5.4.5
+```
+dotnet new console -n BatchOperationsWithRavenDB
+cd BatchOperationsWithRavenDB
+dotnet add package RavenDB.Client --version 7.2.10
 ```
 
 ### Step 2: Initialize the `DocumentStore`
 
-Here we go again. let's manage the `DocumentStore` using our great friend `DocumentStoreHolder` pattern.  
+Here we go again. Let's manage the `DocumentStore` using our great friend `DocumentStoreHolder` pattern.
+Add a new file named `DocumentStoreHolder.cs`:
 
 ````csharp
-using System;
-using Raven.Client;
 using Raven.Client.Documents;
 
-namespace BatchOperationsWithRavenDB
+public static class DocumentStoreHolder
 {
-    public static class DocumentStoreHolder
-    {
-        private static readonly Lazy<IDocumentStore> LazyStore =
-            new Lazy<IDocumentStore>(() =>
-            {
-                var store = new DocumentStore
-                {
-                    Urls = new[] { "http://localhost:8080" },
-                    Database = "Northwind"
-                };
+    private static readonly Lazy<IDocumentStore> LazyStore =
+        new(() => new DocumentStore
+        {
+            Urls = ["http://localhost:8080"],
+            Database = "Northwind"
+        }.Initialize());
 
-                return store.Initialize();
-            });
-
-        public static IDocumentStore Store =>
-            LazyStore.Value;
-    }
+    public static IDocumentStore Store => LazyStore.Value;
 }
 ````
 
 ### Step 3: Performing a batch operation
 
-We now have everything we need to perform a batch operation. Let's do it.
+We now have everything we need to perform a batch operation. Let's do it. Replace the content of
+`Program.cs` with:
 
 ```csharp
-static void Main()
-{
-    var operation = DocumentStoreHolder.Store
-        .Operations
-        .Send(new PatchByQueryOperation(@"from Products as p
-                                where p.Discontinued = false
-                                update
-                                {
-                                    p.PricePerUnit = p.PricePerUnit * 1.1
-                                }"));
-    operation.WaitForCompletion();
-}
+using Raven.Client.Documents.Operations;
+
+var operation = await DocumentStoreHolder.Store
+    .Operations
+    .SendAsync(new PatchByQueryOperation("""
+        from Products as p
+        where p.Discontinued = false
+        update
+        {
+            p.PricePerUnit = p.PricePerUnit * 1.1
+        }
+        """));
+
+await operation.WaitForCompletionAsync();
 ```
+
+The server runs the operation in the background. `SendAsync` returns as soon as the server has
+accepted it, and `WaitForCompletionAsync` waits until all matching documents are updated.
 
 There is a very good list of examples available on the [RavenDB documentation](https://docs.ravendb.net/documents/patching-documents/patch-multiple-documents/client-api). 
 

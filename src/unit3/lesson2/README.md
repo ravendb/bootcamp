@@ -18,46 +18,32 @@ In this exercise you will learn how to get access to a document metadata.
 
 ### Step 1: Create a new project and install the `RavenDB.Client` package
 
-Start Visual Studio and create a new `Console Application Project` named
-`GettingMetadata`. Then, in the `Package Manager Console`, issue the following
-command:
+Create a new console application named `GettingMetadata` and add the `RavenDB.Client` package:
 
-```powershell
-Install-Package RavenDB.Client -Version 5.4.5
 ```
-
-This will install RavenDB.Client binaries, which you will need in order
-to compile your code.
+dotnet new console -n GettingMetadata
+cd GettingMetadata
+dotnet add package RavenDB.Client --version 7.2.10
+```
 
 ### Step 2: Initialize the `DocumentStore`
 
-Let's manage the `DocumentStore` using the `DocumentStoreHolder` pattern.  
+Let's manage the `DocumentStore` using the `DocumentStoreHolder` pattern. Add a new file named
+`DocumentStoreHolder.cs`:
 
 ````csharp
-using System;
-using Raven.Client;
 using Raven.Client.Documents;
-using Raven.Client.Documents.Indexes;
 
-namespace GettingMetadata
+public static class DocumentStoreHolder
 {
-    public static class DocumentStoreHolder
-    {
-        private static readonly Lazy<IDocumentStore> LazyStore =
-            new Lazy<IDocumentStore>(() =>
-            {
-                var store = new DocumentStore
-                {
-                    Urls = new[] { "http://localhost:8080" },
-                    Database = "Northwind"
-                };
+    private static readonly Lazy<IDocumentStore> LazyStore =
+        new(() => new DocumentStore
+        {
+            Urls = ["http://localhost:8080"],
+            Database = "Northwind"
+        }.Initialize());
 
-                return store.Initialize();
-            });
-
-        public static IDocumentStore Store =>
-            LazyStore.Value;
-    }
+    public static IDocumentStore Store => LazyStore.Value;
 }
 ````
 
@@ -65,24 +51,20 @@ Remember to start the RavenDB server.
 
 ### Step 3: Loading the metadata
 
-Now, it's time to load a document metadata.
+Now, it's time to load a document metadata. Replace the content of `Program.cs` with:
 
 ````csharp
-static void Main()
-{
-    using (var session = DocumentStoreHolder.Store.OpenSession())
-    {
-        var product = session.Load<Product>("products/1-A");
-        var metadata = session.Advanced.GetMetadataFor(product);
+using var session = DocumentStoreHolder.Store.OpenAsyncSession();
 
-        foreach (var info in metadata)
-        {
-            Console.WriteLine($"{info.Key}: {info.Value}");
-        }
-    }
+var product = await session.LoadAsync<Product>("products/1-A");
+var metadata = session.Advanced.GetMetadataFor(product);
+
+foreach (var (key, value) in metadata)
+{
+    Console.WriteLine($"{key}: {value}");
 }
 
-class Product { }
+public class Product { }
 ````
 
 What are we doing here? First we are asking for an instance of the document. Then, using this instance,
@@ -110,22 +92,15 @@ the document and its metadata, and changes to either of those will cause the doc
 updated on the server once `SaveChanges` method has been called.
 
 ````csharp
-class Program
-{
-    static void Main()
-    {
-        using (var session = DocumentStoreHolder.Store.OpenSession())
-        {
-            var product = session.Load<Product>("products/1-A");
-            var metadata = session.Advanced.GetMetadataFor(product);
+using var session = DocumentStoreHolder.Store.OpenAsyncSession();
 
-            metadata["last-modified-by"] = "Oren Eini";
-            session.SaveChanges();
-        }
-    }
-}
+var product = await session.LoadAsync<Product>("products/1-A");
+var metadata = session.Advanced.GetMetadataFor(product);
 
-class Product { }
+metadata["last-modified-by"] = "Oren Eini";
+await session.SaveChangesAsync();
+
+public class Product { }
 ````
 
 ## Some Words About the `@collection` Property
@@ -143,28 +118,32 @@ You can read more about collection concept [here](https://docs.ravendb.net/clien
 
 Sometimes you would like to get only the metadata information. It's easy with RavenDB.
 
-This exercise picks up right where previous one left off. You will just need to change the `Main` method.
+This exercise picks up right where previous one left off. Replace the content of `Program.cs` with:
 
 ````csharp
-static void Main()
-{
-    using (var session = DocumentStoreHolder.Store.OpenSession())
-    {
-        var command = new GetDocumentsCommand(
-            "products/1-A", null, metadataOnly: true);
-        session.Advanced.RequestExecutor.Execute(
-            command, session.Advanced.Context);
-        var result = (BlittableJsonReaderObject)command.Result.Results[0];
-        var metadata = (BlittableJsonReaderObject)result["@metadata"];
+using Raven.Client.Documents.Commands;
+using Sparrow.Json;
 
-        foreach (var propertyName in metadata.GetPropertyNames())
-        {
-            metadata.TryGet<object>(propertyName, out var value);
-            Console.WriteLine($"{propertyName}: {value}");
-        }
-    }
+using var session = DocumentStoreHolder.Store.OpenAsyncSession();
+
+var command = new GetDocumentsCommand(
+    DocumentStoreHolder.Store.Conventions, "products/1-A", includes: null, metadataOnly: true);
+
+await session.Advanced.RequestExecutor.ExecuteAsync(command, session.Advanced.Context);
+
+var result = (BlittableJsonReaderObject)command.Result.Results[0];
+var metadata = (BlittableJsonReaderObject)result["@metadata"];
+
+foreach (var propertyName in metadata.GetPropertyNames())
+{
+    metadata.TryGet<object>(propertyName, out var value);
+    Console.WriteLine($"{propertyName}: {value}");
 }
 ````
+
+Instead of the session's `LoadAsync`, this sends a low-level command directly to the server.
+`GetDocumentsCommand` needs the store's conventions, the document ID, the IDs of documents to
+include (none here), and `metadataOnly: true` to get only the metadata.
 
 Don't be afraid of these new types. Take your time to get comfortable with it.
 

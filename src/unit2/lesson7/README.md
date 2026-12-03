@@ -8,12 +8,12 @@ Every time you perform a query using the client API, you can request
 some additional info using the `Statistics` method.
 
 ````csharp
-var orders = (
+var orders = await (
     from order in session.Query<Order>().Statistics(out var stats)
     where order.Company == "companies/1-A"
     orderby order.OrderedAt
     select order
-    ).ToList();
+).ToListAsync();
 
 Console.WriteLine($"Index used was: {stats.IndexName}");
 ````
@@ -44,14 +44,12 @@ RavenDB is honest and clear about stale indexes. It is really easy to know if a 
 stale index just checking the statistics.
 
 ````csharp
-QueryStatistics stats;
-
-var orders = (
-    from order in session.Query<Order>().Statistics(out stats)
+var orders = await (
+    from order in session.Query<Order>().Statistics(out var stats)
     where order.Company == "companies/1-A"
     orderby order.OrderedAt
     select order
-    ).ToList();
+).ToListAsync();
 
 if (stats.IsStale)
 {
@@ -71,13 +69,12 @@ If you need to make sure that your results are up to date, then you can use the 
 var query = session.Query<Order>()
     .Customize(q => q.WaitForNonStaleResults(TimeSpan.FromSeconds(5)));
 
-var orders = (
+var orders = await (
     from order in query
     where order.Company == "companies/1-A"
     orderby order.OrderedAt
     select order
-    )
-    .ToList();
+).ToListAsync();
 ````
 
 Here RavenDB is instructed to use a 5 second time-out.

@@ -12,11 +12,11 @@ A session object is very cheap to create and very easy to use. To create a
 session, you simply call the `DocumentStore.OpenSession()` method.
 
 ````csharp
-using (var session = DocumentStoreHolder.Store.OpenSession())
-{
-    // ready to interact with the database
-}
+using var session = DocumentStoreHolder.Store.OpenSession();
+// ready to interact with the database
 ````
+
+The `using` makes sure the session is disposed of when it goes out of scope.
 
 ## The Basics of the `Load` Method
 
@@ -35,15 +35,13 @@ This exercise picks up right where the previous one in the last lesson left off.
 
 Change your program to call the `Load` method two times passing the same
 value as the parameter. Then, use the `Debug.Assert` method to confirm the
-resulting objects are the same.
+resulting objects are the same (add `using System.Diagnostics;` at the top of `Program.cs`).
 
 ````csharp
-using (var session = DocumentStoreHolder.Store.OpenSession())
-{
-    var p1 = session.Load<Product>("products/1-A");
-    var p2 = session.Load<Product>("products/1-A");
-    Debug.Assert(ReferenceEquals(p1, p2));
-}
+using var session = DocumentStoreHolder.Store.OpenSession();
+var p1 = session.Load<Product>("products/1-A");
+var p2 = session.Load<Product>("products/1-A");
+Debug.Assert(ReferenceEquals(p1, p2));
 ````
 
 
@@ -52,11 +50,11 @@ using (var session = DocumentStoreHolder.Store.OpenSession())
 Load can also read more than a single document at a time. For example:
 
 ````csharp
-var products = session.Load<Product>(new [] {
+var products = session.Load<Product>([
     "products/1-A",
     "products/2-A",
     "products/3-A"
-});
+]);
 ````
 
 This will result in a dictionary with three documents in it, **retrieved in a single
@@ -69,7 +67,7 @@ significantly reduce calls and boost performance.
 
 Consider the Northwind `products/1-A` document:
 
-````csharp
+````json
 {
     "Name": "Chai",
     "Supplier": "suppliers/1-A",
@@ -139,132 +137,107 @@ In this exercise we will create an "Orders Explorer" for the Northwind database.
 
 ### Step 1: Create a new project and install the `RavenDB.Client` package
 
-As you learned in lesson 2, start Visual Studio and create a new `Console Application Project` named
-Northwind. Then, in the `Package Manager Console`, issue the following command:
+As you learned in lesson 3, create a new console application named `OrdersExplorer` and add the
+`RavenDB.Client` package:
 
-```powershell
-Install-Package RavenDB.Client -Version 5.4.5
 ```
-
-Then you will need to add the `using` namespace at the top of `Program.cs`:
-
-````csharp
-using Raven.Client.Documents;
-````
+dotnet new console -n OrdersExplorer
+cd OrdersExplorer
+dotnet add package RavenDB.Client --version 7.2.10
+```
 
 ### Step 2: Create the `DocumentStoreHolder`
 
-As you learned in lesson 3, add a new class in your project named `DocumentStoreHolder`.
-Then replace the file content with:
+As you learned in lesson 4, add a new file named `DocumentStoreHolder.cs` to your project:
 
 ````csharp
-using System;
-using Raven.Client;
 using Raven.Client.Documents;
 
-namespace OrdersExplorer
+public static class DocumentStoreHolder
 {
-    public static class DocumentStoreHolder
-    {
-        private static readonly Lazy<IDocumentStore> LazyStore =
-            new Lazy<IDocumentStore>(() =>
-            {
-                var store = new DocumentStore
-                {
-                    Urls = new[] { "http://localhost:8080" },
-                    Database = "Northwind"
-                };
+    private static readonly Lazy<IDocumentStore> LazyStore =
+        new(() => new DocumentStore
+        {
+            Urls = ["http://localhost:8080"],
+            Database = "Northwind"
+        }.Initialize());
 
-                return store.Initialize();
-            });
-
-        public static IDocumentStore Store =>
-            LazyStore.Value;
-    }
+    public static IDocumentStore Store => LazyStore.Value;
 }
 ````
 
 ### Step 3: Add Northwind model classes to your project
 So far you have only looked at documents as raw JSON. In C# code, it is a good idea to map them to typed classes, so the compiler and your IDE can help you.
 
-Add a new class in your project named NorthwindModels. Then replace the file content with [this](NorthwindModels.cs).
+Add a new file named `NorthwindModels.cs` to your project. Then replace the file content with [this](NorthwindModels.cs).
 
 ### Step 4: Request an order number
 
-Back to `Program.cs`, let's create a minimal user interface which requests order numbers.
+Back to `Program.cs`, replace its content with a minimal user interface which requests order numbers.
 
 ````csharp
-using static System.Console;
-using Raven.Client.Documents;
 using NorthwindModels;
+using static System.Console;
 
-namespace OrdersExplorer
+while (true)
 {
-    class Program
+    WriteLine("Please, enter an order # (0 to exit): ");
+
+    if (!int.TryParse(ReadLine(), out var orderNumber))
     {
-        static void Main(string[] args)
-        {
-            while (true)
-            {
-                WriteLine("Please, enter an order # (0 to exit): ");
-
-                int orderNumber;
-                if (!int.TryParse(ReadLine(), out orderNumber))
-                {
-                    WriteLine("Order # is invalid.");
-                    continue;
-                }
-
-                if (orderNumber == 0) break;
-
-                PrintOrder(orderNumber);
-            }
-
-            WriteLine("Goodbye!");
-        }
-
-        private static void PrintOrder(int orderNumber)
-        {
-        }
+        WriteLine("Order # is invalid.");
+        continue;
     }
+
+    if (orderNumber == 0) break;
+
+    PrintOrder(orderNumber);
+}
+
+WriteLine("Goodbye!");
+
+static void PrintOrder(int orderNumber)
+{
 }
 ````
+
+`PrintOrder` is a local function. In a file with top-level statements, functions go after the
+statements that call them.
 
 ### Step 5: Print order number, company, employee, and line products
 
 Now it's time to load order data, but only if there is an order with the specified order number.
+Replace the empty `PrintOrder` function with:
 
 ````csharp
-private static void PrintOrder(int orderNumber)
+static void PrintOrder(int orderNumber)
 {
-    using (var session = DocumentStoreHolder.Store.OpenSession())
+    using var session = DocumentStoreHolder.Store.OpenSession();
+
+    var order = session
+        .Include<Order>(o => o.Company)
+        .Include(o => o.Employee)
+        .Include(o => o.Lines.Select(l => l.Product))
+        .Load($"orders/{orderNumber}-A");
+
+    if (order == null)
     {
-        var order = session
-            .Include<Order>(o => o.Company)
-            .Include(o => o.Employee)
-            .Include(o => o.Lines.Select(l => l.Product))
-            .Load($"orders/{orderNumber}-A");
+        WriteLine($"Order #{orderNumber} not found.");
+        return;
+    }
 
-        if (order == null)
-        {
-            WriteLine($"Order #{orderNumber} not found.");
-            return;
-        }
+    WriteLine($"Order #{orderNumber}");
 
-        WriteLine($"Order #{orderNumber}");
+    var company = session.Load<Company>(order.Company);
+    WriteLine($"Company : {company.Id} - {company.Name}");
 
-        var c = session.Load<Company>(order.Company);
-        WriteLine($"Company : {c.Id} - {c.Name}");
+    var employee = session.Load<Employee>(order.Employee);
+    WriteLine($"Employee: {employee.Id} - {employee.LastName}, {employee.FirstName}");
 
-        var e = session.Load<Employee>(order.Employee);
-        WriteLine($"Employee: {e.Id} - {e.LastName}, {e.FirstName}");
-
-        foreach (var orderLine in order.Lines)
-        {
-            var p = session.Load<Product>(orderLine.Product);
-            WriteLine($"   - {orderLine.ProductName}," +
-                      $" {orderLine.Quantity} x {p.QuantityPerUnit}");
-        }
+    foreach (var line in order.Lines)
+    {
+        var product = session.Load<Product>(line.Product);
+        WriteLine($"   - {line.ProductName}, {line.Quantity} x {product.QuantityPerUnit}");
     }
 }
 ````

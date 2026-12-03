@@ -31,7 +31,7 @@ public! There are no guarantees about availability.
 If you have Docker installed, run the following command:
 
 ```
-docker run -d --name ravendb -p 8080:8080 -e RAVEN_Setup_Mode=None -e RAVEN_License_Eula_Accepted=true -v ravendb-data:/var/lib/ravendb/data -v ravendb-config:/etc/ravendb ravendb/ravendb
+docker run -d --name ravendb -p 8080:8080 -p 38888:38888 -e RAVEN_Setup_Mode=None -e RAVEN_License_Eula_Accepted=true -v ravendb-data:/var/lib/ravendb/data -v ravendb-config:/etc/ravendb ravendb/ravendb
 ```
 
 Docker will now get the latest RavenDB version and spin up a new container to
@@ -39,6 +39,9 @@ host it. Then open the Studio at <http://localhost:8080>.
 
 What the options do:
 
+* `-p 8080:8080` makes the Studio and the HTTP API available on your machine. `-p 38888:38888`
+  does the same for RavenDB's TCP port, which some features use (for example, data
+  subscriptions in Unit 3).
 * `RAVEN_Setup_Mode=None` skips the setup wizard and runs the server unsecured,
   without any authentication. That's fine for learning on your own machine, but never
   do it in production.
@@ -82,13 +85,12 @@ need to answer the questions. More information is available in the [official doc
 ## Getting a Free Developer License
 
 Without a license, RavenDB runs under the AGPLv3 license with some restrictions. Among others,
-the server uses at most 3 CPU cores and 6 GB of RAM, you can't build a cluster or use data
-subscriptions, you can keep at most 2 revisions of a document, and the Studio is only available
-for a limited time.
+the server uses at most 3 CPU cores and 6 GB of RAM, you can't build a cluster, you can keep at
+most 2 revisions of a document, and the Studio is only available for a limited time.
 
 The free Developer license removes these restrictions on your development machine (it's not for
-production use). You will need it for Unit 3, Lesson 6 (data subscriptions) and for Unit 4
-(clusters), so it's a good idea to get it now:
+production use). You will need it for Unit 4 (clusters), and because of the Studio time limit,
+it's a good idea to get it now:
 
 1.  Request a license at <https://ravendb.net/download> (select the free `Developer` license). You will receive a license key.
 2.  In the Studio, click the notifications (bell) icon in the top right and find the

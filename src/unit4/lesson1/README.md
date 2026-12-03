@@ -27,8 +27,8 @@ What you need to do is add more nodes to your cluster.
 Yes, but you need a license. Without one (AGPL), RavenDB doesn't allow adding nodes to a cluster.
 If you haven't done it yet, register the free Developer license (see [Unit 1, Lesson 1](../../unit1/lesson1/README.md#getting-a-free-developer-license)).
 
-Licenses also limit how many CPU cores the whole cluster can use. The Developer license allows 9
-cores in total, and each node gets a share of them. You can see the numbers at the top of the
+Licenses also limit the size of the cluster. The Developer license allows up to 3 nodes and 9 CPU
+cores in total, and each node gets a share of the cores. You can see the numbers at the top of the
 `Cluster` view (`Manage Server` → `Cluster`): how many cores are assigned, licensed, and available
 in the cluster.
 
