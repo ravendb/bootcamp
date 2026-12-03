@@ -25,6 +25,9 @@ You already used a command in the [previous lesson](../lesson2/README.md) to get
 the metadata information from the server. Let's recall it.
 
 ````csharp
+using Raven.Client.Documents.Commands;
+using Sparrow.Json;
+
 using var session = DocumentStoreHolder.Store.OpenAsyncSession();
 
 var command = new GetDocumentsCommand(

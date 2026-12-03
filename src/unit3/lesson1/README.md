@@ -66,6 +66,18 @@ save it, and open the `Revisions` tab on the right to see the list of revisions.
 
 Retrieving revisions for a document is pretty simple.
 
+Create a new console application named `Revisions` and add the `RavenDB.Client` package:
+
+```
+dotnet new console -n Revisions
+cd Revisions
+dotnet add package RavenDB.Client --version 7.2.10
+```
+
+Add the `DocumentStoreHolder.cs` file from [Unit 1, Lesson 4](../../unit1/lesson4/README.md) and
+the [NorthwindModels.cs](../../unit1/lesson5/NorthwindModels.cs) file from Unit 1, Lesson 5. Then
+replace the content of `Program.cs` with:
+
 ```csharp
 using NorthwindModels;
 
@@ -80,8 +92,7 @@ foreach (var revision in revisions)
 }
 ```
 
-This uses the `DocumentStoreHolder.cs` and [NorthwindModels.cs](../../unit1/lesson5/NorthwindModels.cs)
-files from Unit 1. Revisions are returned newest first.
+Revisions are returned newest first.
 
 ## Great Job!
 

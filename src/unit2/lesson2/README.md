@@ -263,7 +263,7 @@ You will see a new index created for you.
 
 RavenDB is smart enough to select the right index for you if it was created by the server.
 But if you want to use a static index, you can specify what index should be used by using an additional type parameter
-of the `Query` method. Add this to `Program.cs`, below the line that executes the index:
+of the `Query` method. Replace the content of `Program.cs` with:
 
 ````csharp
 using Raven.Client.Documents;
